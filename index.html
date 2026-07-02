@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trading Agent — Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0A0C10; --surface:#12151B; --surface-2:#171B22; --border:#232830;
+    --text:#E8E6DF; --muted:#888E99; --gold:#C9A24B; --gold-dim:#8A7238;
+    --green:#4FBF88; --red:#E1614F;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{ background:var(--bg); color:var(--text); font-family:'Inter', sans-serif; min-height:100vh; -webkit-font-smoothing:antialiased; }
+  h1,h2,h3,.display{ font-family:'Space Grotesk', sans-serif; }
+  .mono{ font-family:'IBM Plex Mono', monospace; }
+
+  .rot-banner{ width:100%; aspect-ratio:1000/220; background:var(--surface); border-bottom:1px solid var(--border); overflow:hidden; }
+  .rot-banner svg{ display:block; width:100%; height:100%; }
+
+  header{ display:flex; align-items:center; justify-content:space-between; padding:18px 24px; border-bottom:1px solid var(--border); flex-wrap:wrap; gap:14px; }
+  .brand{ display:flex; align-items:baseline; gap:10px; }
+  .brand .mark{ color:var(--gold); font-size:20px; font-weight:700; letter-spacing:.02em; }
+  .brand .tag{ color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.14em; }
+  nav{ display:flex; gap:4px; flex-wrap:wrap; }
+  nav button{ background:transparent; border:1px solid transparent; color:var(--muted); font-family:'Inter',sans-serif; font-size:13px; font-weight:500; padding:8px 13px; border-radius:7px; cursor:pointer; transition:.15s; display:flex; align-items:center; gap:6px; }
+  nav button:hover{ color:var(--text); background:var(--surface); }
+  nav button.active{ color:var(--bg); background:var(--gold); }
+  nav button.locked{ opacity:.75; }
+
+  main{ max-width:1080px; margin:0 auto; padding:28px 24px 60px; }
+  .panel{ display:none; }
+  .panel.active{ display:block; animation:fade .35s ease; }
+  @keyframes fade{ from{opacity:0;transform:translateY(6px);} to{opacity:1;transform:translateY(0);} }
+
+  .panel-head{ margin-bottom:22px; }
+  .panel-head h2{ font-size:22px; font-weight:500; margin-bottom:6px; display:flex; align-items:center; gap:10px; }
+  .panel-head p{ color:var(--muted); font-size:14px; max-width:60ch; line-height:1.5; }
+  .badge{ font-family:'IBM Plex Mono',monospace; font-size:10.5px; text-transform:uppercase; letter-spacing:.08em; padding:3px 9px; border-radius:20px; }
+  .badge.pub{ color:var(--green); border:1px solid #2E6B4F; background:rgba(79,191,136,.08); }
+  .badge.priv{ color:var(--gold); border:1px solid var(--gold-dim); background:rgba(201,162,75,.08); }
+
+  .grid{ display:grid; gap:14px; }
+  .grid.cols-3{ grid-template-columns:repeat(3,1fr); }
+  .grid.cols-2{ grid-template-columns:repeat(2,1fr); }
+  @media(max-width:720px){ .grid.cols-3,.grid.cols-2{ grid-template-columns:1fr; } }
+
+  .card{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:18px; }
+  .card .label{ color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.1em; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; }
+  .card .value{ font-family:'IBM Plex Mono',monospace; font-size:24px; font-weight:600; }
+  .card .value.green{ color:var(--green); } .card .value.red{ color:var(--red); }
+  .card .sub{ color:var(--muted); font-size:12.5px; margin-top:6px; }
+  .status-pill{ font-size:10px; font-family:'IBM Plex Mono',monospace; padding:2px 7px; border-radius:20px; }
+  .status-pill.open{ color:var(--green); background:rgba(79,191,136,.1); }
+  .status-pill.closed{ color:var(--muted); background:var(--surface-2); }
+
+  .feed{ background:var(--surface); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+  .feed .row{ display:flex; align-items:center; gap:12px; padding:12px 16px; border-bottom:1px solid var(--border); font-size:13.5px; }
+  .feed .row:last-child{ border-bottom:none; }
+  .dot{ width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+  .dot.buy{ background:var(--green); } .dot.sell{ background:var(--red); } .dot.warn{ background:var(--gold); }
+  .feed .time{ color:var(--muted); font-family:'IBM Plex Mono',monospace; font-size:12px; width:52px; flex-shrink:0; }
+  .feed .desc{ flex:1; }
+  .feed .tagpill{ font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--muted); border:1px solid var(--border); padding:2px 8px; border-radius:20px; }
+
+  .strategy-card{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:20px; display:flex; flex-direction:column; gap:10px; }
+  .strategy-card h3{ font-size:16px; font-weight:500; }
+  .strategy-card p{ color:var(--muted); font-size:13.5px; line-height:1.55; }
+  .strategy-card .meta{ display:flex; gap:8px; flex-wrap:wrap; }
+  .chip{ font-size:11px; font-family:'IBM Plex Mono',monospace; color:var(--gold); border:1px solid var(--gold-dim); padding:3px 9px; border-radius:20px; background:rgba(201,162,75,.06); }
+  .btn{ align-self:flex-start; margin-top:6px; background:transparent; border:1px solid var(--border); color:var(--text); font-family:'Inter',sans-serif; font-size:13px; font-weight:500; padding:8px 14px; border-radius:7px; cursor:pointer; transition:.15s; }
+  .btn:hover{ border-color:var(--gold-dim); color:var(--gold); }
+  .btn.primary{ background:var(--gold); color:var(--bg); border-color:var(--gold); }
+  .btn.primary:hover{ opacity:.9; color:var(--bg); }
+
+  table{ width:100%; border-collapse:collapse; font-size:13.5px; }
+  thead th{ text-align:left; color:var(--muted); font-weight:500; font-size:11px; text-transform:uppercase; letter-spacing:.08em; padding:10px 14px; border-bottom:1px solid var(--border); }
+  tbody td{ padding:12px 14px; border-bottom:1px solid var(--border); font-family:'IBM Plex Mono',monospace; font-size:13px; }
+  tbody tr:last-child td{ border-bottom:none; }
+  tbody tr:hover{ background:var(--surface-2); }
+  .pf-good{ color:var(--green); } .pf-mid{ color:var(--gold); }
+
+  /* Login gate */
+  .gate{ max-width:380px; margin:40px auto; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:28px; text-align:center; }
+  .gate .lock{ font-size:26px; margin-bottom:10px; }
+  .gate h3{ font-size:17px; margin-bottom:6px; }
+  .gate p{ color:var(--muted); font-size:13px; margin-bottom:18px; line-height:1.5; }
+  .gate input{ width:100%; background:var(--surface-2); border:1px solid var(--border); color:var(--text); padding:10px 12px; border-radius:7px; font-family:'IBM Plex Mono',monospace; font-size:13px; margin-bottom:10px; }
+  .gate input:focus{ outline:none; border-color:var(--gold-dim); }
+  .gate .err{ color:var(--red); font-size:12px; margin-top:8px; min-height:16px; }
+  .gate .hint{ color:var(--muted); font-size:11px; margin-top:14px; font-family:'IBM Plex Mono',monospace; }
+
+  .user-pill{ display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--muted); }
+  .user-pill .av{ width:22px; height:22px; border-radius:50%; background:var(--gold); color:var(--bg); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; font-family:'Space Grotesk',sans-serif; }
+  .user-pill button{ background:none; border:none; color:var(--muted); font-size:12px; cursor:pointer; text-decoration:underline; }
+
+  .kv-row{ display:flex; justify-content:space-between; font-size:13px; padding:8px 0; border-bottom:1px solid var(--border); }
+  .kv-row:last-child{ border-bottom:none; }
+  .kv-row .k{ color:var(--muted); }
+  .kv-row .v{ font-family:'IBM Plex Mono',monospace; }
+
+  .countdown{ font-family:'IBM Plex Mono',monospace; font-size:30px; font-weight:600; color:var(--gold); }
+
+  .subnav{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
+  .subnav button{ background:var(--surface); border:1px solid var(--border); color:var(--muted); font-family:'Inter',sans-serif; font-size:13px; font-weight:500; padding:7px 13px; border-radius:7px; cursor:pointer; transition:.15s; }
+  .subnav button:hover:not(.active){ color:var(--text); }
+  .subnav button.active{ background:var(--gold); color:var(--bg); border-color:var(--gold); }
+
+  .clickable-card{ cursor:pointer; transition:border-color .15s, transform .1s; position:relative; }
+  .clickable-card:hover{ border-color:var(--gold-dim); }
+  .clickable-card:active{ transform:scale(.98); }
+  .clickable-card .tap-hint{ color:var(--gold); font-size:11.5px; font-family:'IBM Plex Mono',monospace; margin-top:10px; opacity:.85; }
+
+  .modal-overlay{ position:fixed; inset:0; background:rgba(0,0,0,.62); display:none; align-items:flex-end; justify-content:center; z-index:100; }
+  .modal-overlay.active{ display:flex; }
+  .modal-panel{ background:var(--surface); border:1px solid var(--border); border-radius:16px 16px 0 0; width:100%; max-width:640px; max-height:82vh; overflow-y:auto; padding:20px; animation:slideUp .22s ease; }
+  @keyframes slideUp{ from{ transform:translateY(24px); opacity:0; } to{ transform:translateY(0); opacity:1; } }
+  .modal-header{ display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:16px; position:sticky; top:0; background:var(--surface); padding-bottom:6px; }
+  .modal-header h3{ font-size:17px; font-weight:500; }
+  .modal-close{ background:var(--surface-2); border:1px solid var(--border); color:var(--text); width:30px; height:30px; min-width:30px; border-radius:50%; cursor:pointer; font-size:14px; flex-shrink:0; }
+  .modal-body .section-label{ color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.1em; margin:16px 0 8px; }
+  .modal-body .section-label:first-child{ margin-top:0; }
+  .modal-body p{ font-size:13.5px; color:var(--text); line-height:1.6; }
+  .modal-body ul{ padding-left:18px; font-size:13.5px; color:var(--text); line-height:1.7; }
+  .see-all{ color:var(--gold); font-size:12.5px; font-family:'IBM Plex Mono',monospace; text-align:right; margin-top:8px; cursor:pointer; }
+  tr.clickable-row{ cursor:pointer; }
+  tr.clickable-row:hover td{ color:var(--gold); }
+
+  body[data-theme="blue"]{
+    --gold:#4FA8E0; --gold-dim:#2E6690;
+    --bg:#070B12; --surface:#0F1620; --surface-2:#131B27; --border:#1F2A38;
+    --text:#E7EDF5; --muted:#7C8AA0;
+  }
+  body[data-theme="green"]{
+    --gold:#3FBF7A; --gold-dim:#297850;
+    --bg:#070B09; --surface:#0E1611; --surface-2:#131F18; --border:#1E2E24;
+    --text:#E5EDE8; --muted:#83988C;
+  }
+  body[data-theme="light"]{
+    --gold:#B4862F; --gold-dim:#8C6A24;
+    --bg:#F4F1EA; --surface:#FFFFFF; --surface-2:#F0ECE3; --border:#DDD6C8;
+    --text:#1C1B18; --muted:#726C5E;
+  }
+
+  .theme-swatch{ display:flex; align-items:center; gap:10px; padding:12px; border:1px solid var(--border); border-radius:8px; cursor:pointer; margin-bottom:8px; transition:.15s; }
+  .theme-swatch:hover{ border-color:var(--gold-dim); }
+  .theme-swatch.active{ border-color:var(--gold); background:rgba(201,162,75,.06); }
+  .theme-swatch .dots{ display:flex; gap:4px; }
+  .theme-swatch .dots span{ width:16px; height:16px; border-radius:50%; display:inline-block; }
+  .theme-swatch .name{ font-size:13.5px; }
+  .toggle-row{ display:flex; align-items:center; justify-content:space-between; padding:12px 0; border-top:1px solid var(--border); margin-top:12px; }
+  .toggle-row span{ font-size:13.5px; }
+
+  .pdf-viewer{ background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:26px 16px; text-align:center; margin-top:6px; }
+  .pdf-viewer .pdf-icon{ font-size:28px; margin-bottom:8px; }
+  .pdf-viewer .pdf-name{ font-family:'IBM Plex Mono',monospace; font-size:12.5px; color:var(--muted); margin-bottom:4px; }
+  .pdf-viewer .pdf-caption{ font-size:11.5px; color:var(--gold); font-family:'IBM Plex Mono',monospace; }
+</style>
+</head>
+<body>
+
+<div class="rot-banner">
+  <svg viewBox="0 0 1000 220" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <clipPath id="rotClip">
+        <text x="270" y="165" font-family="Space Grotesk" font-weight="700" font-size="140" text-anchor="middle" letter-spacing="6">ROT</text>
+      </clipPath>
+    </defs>
+    <rect width="1000" height="220" style="fill:var(--bg)"></rect>
+    <g clip-path="url(#rotClip)">
+      <rect width="1000" height="220" style="fill:var(--surface)"></rect>
+      <g id="rotCandles"></g>
+    </g>
+    <text x="270" y="165" font-family="Space Grotesk" font-weight="700" font-size="140" text-anchor="middle" letter-spacing="6" fill="none" style="stroke:var(--border)" stroke-width="1.5">ROT</text>
+    <text x="270" y="200" font-family="IBM Plex Mono" font-size="20" text-anchor="middle" letter-spacing="3" style="fill:var(--muted)">ROBONE_TRADER</text>
+    <line x1="590" y1="30" x2="590" y2="195" style="stroke:var(--border)" stroke-width="1"></line>
+    <g id="rotVolume"></g>
+  </svg>
+</div>
+
+<header>
+  <div class="brand">
+    <span class="mark">trading_agent</span>
+    <span class="tag">console — mockup</span>
+  </div>
+  <nav id="nav">
+    <button class="active" data-panel="sessioni">Sessioni</button>
+    <button data-panel="news">News &amp; Alert</button>
+    <button data-panel="volumi">Volumi</button>
+    <button data-panel="privata" class="locked">🔒 Area Privata</button>
+    <button onclick="openDetail('theme')" style="border:1px solid var(--border);">🎨 Tema</button>
+  </nav>
+</header>
+
+<main>
+
+  <!-- SESSIONI -->
+  <section class="panel active" id="sessioni">
+    <div class="panel-head">
+      <h2>Sessioni <span class="badge pub">Pubblico</span></h2>
+      <p>High/Low di ogni sessione + recap prima dell'apertura. Dati d'esempio.</p>
+    </div>
+    <div class="grid cols-3" style="margin-bottom:14px;">
+      <div class="card clickable-card" onclick="goToSession('asia')">
+        <div class="label">Asia <span class="status-pill closed">Chiusa</span></div>
+        <div class="value">2412.80</div>
+        <div class="sub">Low 2405.10 · range 7.7</div>
+        <div class="tap-hint">Apri grafico →</div>
+      </div>
+      <div class="card clickable-card" onclick="goToSession('london')">
+        <div class="label">London <span class="status-pill open">In corso</span></div>
+        <div class="value green">2419.35</div>
+        <div class="sub">Low 2411.60 · range 7.75</div>
+        <div class="tap-hint">Apri grafico →</div>
+      </div>
+      <div class="card clickable-card" onclick="goToSession('ny')">
+        <div class="label">New York <span class="status-pill closed">Non aperta</span></div>
+        <div class="value">—</div>
+        <div class="sub">apre tra 3h 12m</div>
+        <div class="tap-hint">Apri grafico →</div>
+      </div>
+    </div>
+    <div class="card clickable-card" onclick="openDetail('recap')">
+      <div class="label">Recap pre-sessione — New York</div>
+      <p style="font-size:13.5px; color:var(--muted); line-height:1.6; margin-top:6px;">
+        London ha rotto il high di Asia con impulso, poi assorbimento su livello M. Occhio a un possibile sweep del low
+        London in apertura NY prima di un movimento direzionale — pattern ricorrente nelle ultime sessioni.
+      </p>
+      <div class="tap-hint">Vedi recap completo →</div>
+    </div>
+  </section>
+
+  <!-- NEWS & ALERT -->
+  <section class="panel" id="news">
+    <div class="panel-head">
+      <h2>News &amp; Alert <span class="badge pub">Pubblico</span></h2>
+      <p>Allarme automatico 30 minuti prima delle news ad alto impatto.</p>
+    </div>
+    <div class="card clickable-card" style="text-align:center; padding:26px; margin-bottom:14px;" onclick="openDetail('newsUpcoming')">
+      <div class="label" style="justify-content:center;">Prossima news ad alto impatto</div>
+      <div class="countdown">00:24:12</div>
+      <div class="sub">USD — Non-Farm Payrolls · 14:30</div>
+      <div class="tap-hint">Dettagli evento →</div>
+    </div>
+    <div class="feed" style="margin-bottom:6px;">
+      <div class="row"><span class="dot warn"></span><span class="time">14:00</span><span class="desc">Alert 30min: Non-Farm Payrolls (USD) — impatto alto</span><span class="tagpill">news</span></div>
+      <div class="row"><span class="dot warn"></span><span class="time">13:30</span><span class="desc">Alert 30min: Discorso Lagarde (EUR) — impatto medio</span><span class="tagpill">news</span></div>
+      <div class="row"><span class="dot warn"></span><span class="time">08:00</span><span class="desc">Alert 30min: CPI UK (GBP) — impatto alto</span><span class="tagpill">news</span></div>
+    </div>
+    <div class="see-all" onclick="openDetail('newsLog')">Vedi tutte le news →</div>
+  </section>
+
+  <!-- VOLUMI -->
+  <section class="panel" id="volumi">
+    <div class="panel-head">
+      <h2>Volumi &amp; Livelli chiave <span class="badge pub">Pubblico</span></h2>
+      <p>Candele + volume profile per sessione, nello stile dei tuoi grafici. Nessuna interpretazione automatica al momento — solo il dato grezzo, pulito.</p>
+    </div>
+
+    <div class="subnav" id="sessionSubnav">
+      <button class="active" data-session="asia">Asia</button>
+      <button data-session="london">London</button>
+      <button data-session="ny">New York</button>
+      <button data-session="full">Giornata completa</button>
+    </div>
+
+    <div class="card">
+      <div class="label" id="sessionLabel">Asia · 00:00–10:00</div>
+      <canvas id="sessionCanvas" style="width:100%; height:260px; display:block; margin:10px 0 4px;"></canvas>
+      <div class="grid cols-3" style="margin-top:10px;">
+        <div class="card" style="padding:12px;"><div class="label">VAH</div><div class="value" id="vahVal" style="font-size:18px; color:var(--green);">—</div></div>
+        <div class="card" style="padding:12px;"><div class="label">POC</div><div class="value" id="pocVal" style="font-size:18px; color:var(--gold);">—</div></div>
+        <div class="card" style="padding:12px;"><div class="label">VAL</div><div class="value" id="valVal" style="font-size:18px; color:var(--red);">—</div></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px;">
+      <div class="label">Nota</div>
+      <p style="font-size:13px; color:var(--muted); line-height:1.6;">
+        Dati e candele qui sono generati casualmente per la demo. "Giornata completa" unisce le tre sessioni in un unico
+        grafico con linee tratteggiate ai punti di passaggio Asia→London→London→NY — utile per il recap di fine giornata.
+      </p>
+    </div>
+  </section>
+
+  <!-- AREA PRIVATA -->
+  <section class="panel" id="privata">
+    <div id="gateWrap">
+      <div class="gate">
+        <div class="lock">🔒</div>
+        <h3>Area privata</h3>
+        <p>Dati personali, libreria strategie e studi di backtest. Accesso solo agli utenti autorizzati.</p>
+        <input type="text" id="userInput" placeholder="Username" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false">
+        <input type="password" id="passInput" placeholder="Password" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false">
+        <button class="btn primary" style="width:100%;" onclick="tryLogin()">Accedi</button>
+        <div class="err" id="loginErr"></div>
+        <div class="hint">demo mockup — prova utente <b>rob</b> / password <b>demo</b></div>
+      </div>
+    </div>
+
+    <div id="privateContent" style="display:none;">
+      <div class="panel-head" style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
+        <div>
+          <h2>Area privata <span class="badge priv">Solo tu</span></h2>
+          <p>Dashboard dati sensibili, libreria strategie e backtest.</p>
+        </div>
+        <div class="user-pill">
+          <span class="av">R</span>
+          <span>rob_one_trader</span>
+          <button onclick="logout()">esci</button>
+        </div>
+      </div>
+
+      <h3 style="font-size:15px; margin:20px 0 10px; color:var(--muted); font-weight:500;">Dati personali</h3>
+      <div class="grid cols-3" style="margin-bottom:24px;">
+        <div class="card clickable-card" onclick="openDetail('personal','bot')"><div class="label">Bot status</div><div class="value green">Attivo</div><div class="sub">GOLD# · M1/M5 · London</div></div>
+        <div class="card clickable-card" onclick="openDetail('personal','equity')"><div class="label">Equity oggi</div><div class="value green">+1.4%</div><div class="sub">2 trade chiusi, 1 aperto</div></div>
+        <div class="card clickable-card" onclick="openDetail('personal','drawdown')"><div class="label">Daily drawdown limit</div><div class="value">-2.5%</div><div class="sub">brake FTMO, non toccato</div></div>
+      </div>
+
+      <h3 style="font-size:15px; margin:0 0 10px; color:var(--muted); font-weight:500;">Statistiche allarmi</h3>
+      <div class="grid cols-3" style="margin-bottom:14px;">
+        <div class="card clickable-card" onclick="openDetail('alarms')"><div class="label">Allarmi oggi</div><div class="value">14</div><div class="sub">7 PVSRA · 4 ICT · 3 news</div></div>
+        <div class="card clickable-card" onclick="openDetail('alarms')"><div class="label">Sweep rilevati</div><div class="value">3</div><div class="sub">2 confermati con impulso</div></div>
+        <div class="card clickable-card" onclick="openDetail('alarms')"><div class="label">Esaurimenti</div><div class="value">2</div><div class="sub">follow-through fallito</div></div>
+      </div>
+      <div class="feed" style="margin-bottom:6px;">
+        <div class="row"><span class="dot buy"></span><span class="time">09:41</span><span class="desc">Vector candle direzionale su EMA50 — retest confermato</span><span class="tagpill">PVSRA</span></div>
+        <div class="row"><span class="dot sell"></span><span class="time">09:07</span><span class="desc">Esaurimento su VCZ H1 — follow-through fallito</span><span class="tagpill">Wyckoff</span></div>
+        <div class="row"><span class="dot buy"></span><span class="time">08:52</span><span class="desc">Sweep liquidità + impulso — killzone London</span><span class="tagpill">ICT</span></div>
+      </div>
+      <div class="see-all" onclick="openDetail('alarms')" style="margin-bottom:24px;">Vedi log completo →</div>
+
+      <h3 style="font-size:15px; margin:0 0 10px; color:var(--muted); font-weight:500;">Strategie &amp; Manuali</h3>
+      <div class="grid cols-2" style="margin-bottom:24px;">
+        <div class="strategy-card">
+          <h3>Micro-reversal / sgancio EMA</h3>
+          <p>Scalping su disconnessione EMA veloci + conferma vettore PVSRA. Target 30–40 istanze a size minima.</p>
+          <div class="meta"><span class="chip">scalping</span><span class="chip">in test</span></div>
+          <button class="btn" onclick="openDetail('strategy','microrev')">Apri manuale →</button>
+        </div>
+        <div class="strategy-card">
+          <h3>Silver Bullet</h3>
+          <p>Confermata universale cross-asset (BTC/ETH/SOL).</p>
+          <div class="meta"><span class="chip">ICT</span><span class="chip">validata</span></div>
+          <button class="btn" onclick="openDetail('strategy','silverbullet')">Apri manuale →</button>
+        </div>
+      </div>
+
+      <h3 style="font-size:15px; margin:0 0 10px; color:var(--muted); font-weight:500;">Backtest</h3>
+      <div class="feed">
+        <table>
+          <thead><tr><th>Strategia</th><th>Asset</th><th>PF</th><th>Robustezza</th></tr></thead>
+          <tbody>
+            <tr class="clickable-row" onclick="openDetail('backtest','silverbullet-bt')"><td>Silver Bullet</td><td>BTC/ETH/SOL</td><td class="pf-good">1.61</td><td>Universale</td></tr>
+            <tr class="clickable-row" onclick="openDetail('backtest','orbpvsra-bt')"><td>ORB PVSRA</td><td>UK100/FTSE</td><td class="pf-good">Pass</td><td>Unica su 6 asset</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeDetail()">
+  <div class="modal-panel">
+    <div class="modal-header">
+      <h3 id="modalTitle">—</h3>
+      <button class="modal-close" onclick="closeDetail()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+  function buildRotBanner(){
+    const candlesG = document.getElementById('rotCandles');
+    const zoneW = 560, n = 40;
+    let x = 0;
+    for(let i=0;i<n;i++){
+      const w = zoneW/n;
+      const up = Math.random()>0.5;
+      const cx = x + w/2;
+      const bodyH = 20 + Math.random()*90;
+      const bodyY = 45 + Math.random()*90;
+      const wickH = bodyH + 15 + Math.random()*35;
+      const wickY = bodyY - (wickH-bodyH)/2;
+      const op = up ? 0.9 : 0.35;
+      const wick = document.createElementNS('http://www.w3.org/2000/svg','line');
+      wick.setAttribute('x1',cx); wick.setAttribute('x2',cx);
+      wick.setAttribute('y1',wickY); wick.setAttribute('y2',wickY+wickH);
+      wick.setAttribute('style', `stroke:var(--gold); stroke-opacity:${op}`);
+      candlesG.appendChild(wick);
+      const body = document.createElementNS('http://www.w3.org/2000/svg','rect');
+      body.setAttribute('x', cx-w*0.32); body.setAttribute('y', bodyY);
+      body.setAttribute('width', w*0.64); body.setAttribute('height', bodyH);
+      body.setAttribute('style', `fill:var(--gold); fill-opacity:${op}`);
+      candlesG.appendChild(body);
+      x += w;
+    }
+    const volG = document.getElementById('rotVolume');
+    const vn = 14;
+    for(let i=0;i<vn;i++){
+      const barW = 30 + Math.random()*350;
+      const y = 25 + i*((195-25)/vn);
+      const isPoc = i===6;
+      const bar = document.createElementNS('http://www.w3.org/2000/svg','rect');
+      bar.setAttribute('x',620); bar.setAttribute('y',y);
+      bar.setAttribute('width',barW); bar.setAttribute('height',(195-25)/vn-3);
+      bar.setAttribute('style', isPoc ? 'fill:var(--gold)' : 'fill:var(--muted); fill-opacity:.3');
+      volG.appendChild(bar);
+    }
+  }
+  buildRotBanner();
+
+  const nav = document.getElementById('nav');
+  nav.addEventListener('click', (e)=>{
+    if(e.target.tagName !== 'BUTTON') return;
+    if(!e.target.dataset.panel) return;
+    document.querySelectorAll('nav button[data-panel]').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    e.target.classList.add('active');
+    document.getElementById(e.target.dataset.panel).classList.add('active');
+    if(e.target.dataset.panel === 'volumi') drawSession(activeSession);
+  });
+  window.addEventListener('resize', ()=>{
+    if(document.getElementById('volumi').classList.contains('active')) drawSession(activeSession);
+  });
+
+  // --- generazione candele mock (OHLCV) ---
+  function generateCandles(start, count, vol, drift){
+    let price = start;
+    const arr = [];
+    for(let i=0;i<count;i++){
+      const open = price;
+      const change = (Math.random()-0.45)*vol + drift;
+      const close = open + change;
+      const high = Math.max(open,close) + Math.random()*vol*0.6;
+      const low = Math.min(open,close) - Math.random()*vol*0.6;
+      const volume = 40 + Math.random()*100 + (Math.random()>0.85 ? Math.random()*150:0);
+      arr.push({o:open,h:high,l:low,c:close,v:volume});
+      price = close;
+    }
+    return arr;
+  }
+
+  const sessionsData = {
+    asia:   { label:'Asia · 00:00–10:00',       candles: generateCandles(4100, 20, 3.2, 0.15) },
+    london: { label:'London · 09:00–17:00',      candles: generateCandles(4108, 16, 4.2, 0.6) },
+    ny:     { label:'New York · 15:00–23:00',    candles: generateCandles(4118, 16, 4.8, 0.4) }
+  };
+  sessionsData.full = {
+    label:'Giornata completa',
+    candles: [...sessionsData.asia.candles, ...sessionsData.london.candles, ...sessionsData.ny.candles],
+    dividers: [sessionsData.asia.candles.length, sessionsData.asia.candles.length + sessionsData.london.candles.length]
+  };
+
+  let activeSession = 'asia';
+
+  // --- calcolo volume profile: bin di prezzo, POC, value area 70% (VAH/VAL) ---
+  function computeProfile(candles, bins){
+    bins = bins || 22;
+    let min = Infinity, max = -Infinity;
+    candles.forEach(c=>{ min=Math.min(min,c.l); max=Math.max(max,c.h); });
+    const binSize = (max-min)/bins;
+    const profile = new Array(bins).fill(0);
+    candles.forEach(c=>{
+      const lowBin = Math.max(0, Math.floor((c.l-min)/binSize));
+      const highBin = Math.min(bins-1, Math.floor((c.h-min)/binSize));
+      const span = Math.max(1, highBin-lowBin+1);
+      const volPerBin = c.v/span;
+      for(let b=lowBin;b<=highBin;b++){ profile[b]+=volPerBin; }
+    });
+    let pocIdx = 0;
+    profile.forEach((v,i)=>{ if(v>profile[pocIdx]) pocIdx=i; });
+    const totalVol = profile.reduce((a,b)=>a+b,0);
+    let covered = profile[pocIdx];
+    let lo = pocIdx, hi = pocIdx;
+    while(covered < totalVol*0.7 && (lo>0 || hi<bins-1)){
+      const nextLo = lo>0 ? profile[lo-1] : -1;
+      const nextHi = hi<bins-1 ? profile[hi+1] : -1;
+      if(nextHi >= nextLo){ hi++; covered += profile[hi]; }
+      else { lo--; covered += profile[lo]; }
+    }
+    return {
+      bins:profile, min, max, binSize,
+      poc: min + (pocIdx+0.5)*binSize,
+      vah: min + (hi+1)*binSize,
+      val: min + lo*binSize
+    };
+  }
+
+  function drawSession(key){
+    activeSession = key;
+    const data = sessionsData[key];
+    document.getElementById('sessionLabel').textContent = data.label;
+    const profile = computeProfile(data.candles);
+    document.getElementById('vahVal').textContent = profile.vah.toFixed(2);
+    document.getElementById('pocVal').textContent = profile.poc.toFixed(2);
+    document.getElementById('valVal').textContent = profile.val.toFixed(2);
+
+    const canvas = document.getElementById('sessionCanvas');
+    const rect = canvas.getBoundingClientRect();
+    const w = rect.width || canvas.parentElement.clientWidth;
+    const h = 260;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = w*dpr; canvas.height = h*dpr;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr,dpr);
+    ctx.clearRect(0,0,w,h);
+
+    const profileWidth = w*0.22;
+    const chartWidth = w - profileWidth - 10;
+    const padTop=10, padBottom=10;
+    const min = profile.min, max = profile.max;
+    const y = p => padTop + (1-(p-min)/(max-min))*(h-padTop-padBottom);
+
+    ctx.fillStyle = 'rgba(201,162,75,.05)';
+    ctx.fillRect(0, y(profile.vah), chartWidth, y(profile.val)-y(profile.vah));
+
+    function dashedLine(value,color){
+      const yy=y(value);
+      ctx.beginPath(); ctx.setLineDash([3,3]); ctx.strokeStyle=color; ctx.lineWidth=1;
+      ctx.moveTo(0,yy); ctx.lineTo(chartWidth,yy); ctx.stroke(); ctx.setLineDash([]);
+    }
+    dashedLine(profile.vah,'rgba(79,191,136,.5)');
+    dashedLine(profile.val,'rgba(225,97,79,.5)');
+    dashedLine(profile.poc,'rgba(201,162,75,.8)');
+
+    const n = data.candles.length;
+    const slot = chartWidth/n;
+    const bodyW = Math.max(2, slot*0.6);
+    data.candles.forEach((c,i)=>{
+      const cx = i*slot + slot/2;
+      const up = c.c >= c.o;
+      ctx.strokeStyle = up ? '#4FBF88' : '#E1614F';
+      ctx.fillStyle = up ? '#4FBF88' : '#E1614F';
+      ctx.lineWidth=1;
+      ctx.beginPath();
+      ctx.moveTo(cx, y(c.h)); ctx.lineTo(cx, y(c.l)); ctx.stroke();
+      const bodyTop = y(Math.max(c.o,c.c));
+      const bodyBot = y(Math.min(c.o,c.c));
+      ctx.fillRect(cx-bodyW/2, bodyTop, bodyW, Math.max(1,bodyBot-bodyTop));
+    });
+
+    if(data.dividers){
+      ctx.strokeStyle='rgba(255,255,255,.15)';
+      ctx.setLineDash([4,4]);
+      data.dividers.forEach(idx=>{
+        const dx = idx*slot;
+        ctx.beginPath(); ctx.moveTo(dx,padTop); ctx.lineTo(dx,h-padBottom); ctx.stroke();
+      });
+      ctx.setLineDash([]);
+    }
+
+    const maxVol = Math.max(...profile.bins);
+    const px0 = chartWidth+10;
+    const binH = (h-padTop-padBottom)/profile.bins.length;
+    profile.bins.forEach((v,i)=>{
+      const barW = (v/maxVol)*profileWidth;
+      const yy = padTop + (profile.bins.length-1-i)*binH;
+      const isPoc = Math.abs((min+(i+0.5)*profile.binSize) - profile.poc) < profile.binSize;
+      ctx.fillStyle = isPoc ? 'rgba(201,162,75,.7)' : 'rgba(255,255,255,.16)';
+      ctx.fillRect(px0, yy+1, barW, binH-2);
+    });
+  }
+
+  document.getElementById('sessionSubnav').addEventListener('click', (e)=>{
+    if(e.target.tagName !== 'BUTTON') return;
+    document.querySelectorAll('#sessionSubnav button').forEach(b=>b.classList.remove('active'));
+    e.target.classList.add('active');
+    drawSession(e.target.dataset.session);
+  });
+
+  // click su una card sessione -> apre il grafico corrispondente nel tab Volumi
+  function goToSession(key){
+    document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    document.querySelector('nav button[data-panel="volumi"]').classList.add('active');
+    document.getElementById('volumi').classList.add('active');
+    document.querySelectorAll('#sessionSubnav button').forEach(b=>b.classList.remove('active'));
+    document.querySelector('#sessionSubnav button[data-session="'+key+'"]').classList.add('active');
+    drawSession(key);
+  }
+
+  // --- pannello di dettaglio (bottom sheet) ---
+  const alarmLog = [
+    {t:'09:41', type:'buy', tag:'PVSRA', desc:'Vector candle direzionale su EMA50 — retest confermato'},
+    {t:'09:07', type:'sell', tag:'Wyckoff', desc:'Esaurimento su VCZ H1 — follow-through fallito'},
+    {t:'08:52', type:'buy', tag:'ICT', desc:'Sweep liquidità + impulso — killzone London'},
+    {t:'08:15', type:'sell', tag:'PVSRA', desc:'Assorbimento su livello M — nessun ingresso, solo log'},
+    {t:'07:40', type:'buy', tag:'ICT', desc:'FVG riempito su M15 — reazione da livello'},
+    {t:'06:58', type:'sell', tag:'news', desc:'Alert 30min: CPI UK (GBP) — impatto alto'},
+    {t:'02:10', type:'sell', tag:'PVSRA', desc:'Esaurimento su Asia high — follow-through fallito'},
+    {t:'00:47', type:'buy', tag:'Wyckoff', desc:'Vector direzionale su apertura Asia'}
+  ];
+
+  const strategyDetails = {
+    microrev: {
+      title: 'Micro-reversal / sgancio EMA',
+      body: `
+        <div class="section-label">Descrizione</div>
+        <p>Scalping su disconnessione dalle EMA veloci con conferma del vettore PVSRA. Ingresso nella direzione del
+        vettore dopo il retest della EMA di riferimento, non contro il vettore.</p>
+        <div class="section-label">Stato</div>
+        <p>In fase di log — target 30–40 istanze a size minima prima di considerarla per un conto dedicato.</p>
+        <div class="section-label">Manuale</div>
+        <div class="pdf-viewer">
+          <div class="pdf-icon">📄</div>
+          <div class="pdf-name">micro-reversal-ema.pdf</div>
+          <div class="pdf-caption">si apre online nel viewer — nessun download</div>
+        </div>`
+    },
+    silverbullet: {
+      title: 'Silver Bullet',
+      body: `
+        <div class="section-label">Descrizione</div>
+        <p>Setup ICT su killzone, basato su sweep di liquidità seguito da impulso direzionale entro la finestra oraria.</p>
+        <div class="section-label">Stato</div>
+        <p>Confermata universale cross-asset — robustezza validata su BTC, ETH e SOL.</p>
+        <div class="section-label">Manuale</div>
+        <div class="pdf-viewer">
+          <div class="pdf-icon">📄</div>
+          <div class="pdf-name">silver-bullet.pdf</div>
+          <div class="pdf-caption">si apre online nel viewer — nessun download</div>
+        </div>`
+    }
+  };
+
+  const newsLog = [
+    {t:'14:00', desc:'Alert 30min: Non-Farm Payrolls (USD) — impatto alto'},
+    {t:'13:30', desc:'Alert 30min: Discorso Lagarde (EUR) — impatto medio'},
+    {t:'08:00', desc:'Alert 30min: CPI UK (GBP) — impatto alto'},
+    {t:'06:15', desc:'Alert 30min: Decisione tassi BoJ (JPY) — impatto alto'},
+    {t:'01:30', desc:'Alert 30min: Bilancia commerciale Cina (CNY) — impatto medio'}
+  ];
+
+  const recapDetail = `
+    <div class="section-label">Sintesi</div>
+    <p>London ha rotto il high di Asia con impulso, poi assorbimento su livello M. Occhio a un possibile sweep del low
+    London in apertura NY prima di un movimento direzionale — pattern ricorrente nelle ultime sessioni.</p>
+    <div class="section-label">Contesto Asia</div>
+    <p>Range compresso, volume sotto media — coerente con un range di accumulo pre-London.</p>
+    <div class="section-label">Contesto London</div>
+    <p>Rottura netta del high Asia con vettore direzionale, seguita da fase di assorbimento sul livello M centrale.</p>`;
+
+  const personalDetails = {
+    bot: `<div class="section-label">Bot status</div><p>Attivo su GOLD# — timeframe M1/M5, sessione London in corso.</p>`,
+    equity: `<div class="section-label">Equity oggi</div><p>+1.4% — 2 trade chiusi (entrambi positivi), 1 posizione aperta.</p>`,
+    drawdown: `<div class="section-label">Daily drawdown limit</div><p>Brake FTMO impostato a -2.5% giornaliero, -6/-7% totale. Non ancora toccato oggi.</p>`
+  };
+
+  const backtestDetails = {
+    'silverbullet-bt': {
+      title: 'Backtest — Silver Bullet',
+      body: `
+        <div class="section-label">Asset testati</div><p>BTC/USDT, ETH/USDT, SOL/USDT</p>
+        <div class="section-label">Profit Factor</div><p>1.61</p>
+        <div class="section-label">Robustezza</div><p>Universale — comportamento coerente su tutti gli asset testati, non solo su uno.</p>`
+    },
+    'orbpvsra-bt': {
+      title: 'Backtest — ORB PVSRA',
+      body: `
+        <div class="section-label">Asset testati</div><p>JP225, SP500, NAS100, GOLD, DAX, FTSE (UK100)</p>
+        <div class="section-label">Esito</div><p>Pass solo su UK100/FTSE — unico strumento che supera tutti i filtri di robustezza su 6 testati.</p>
+        <div class="section-label">Nota</div><p>Gli altri 5 asset sono stati scartati dopo il test — utile sapere cosa NON funziona quanto cosa funziona.</p>`
+    }
+  };
+
+  function openDetail(type, key){
+    const title = document.getElementById('modalTitle');
+    const body = document.getElementById('modalBody');
+
+    if(type === 'alarms'){
+      title.textContent = 'Log allarmi — oggi';
+      body.innerHTML = '<div class="feed">' + alarmLog.map(a =>
+        `<div class="row"><span class="dot ${a.type}"></span><span class="time">${a.t}</span><span class="desc">${a.desc}</span><span class="tagpill">${a.tag}</span></div>`
+      ).join('') + '</div>';
+    }
+    if(type === 'strategy'){
+      const d = strategyDetails[key];
+      title.textContent = d.title;
+      body.innerHTML = d.body;
+    }
+    if(type === 'backtest'){
+      const d = backtestDetails[key];
+      title.textContent = d.title;
+      body.innerHTML = d.body;
+    }
+    if(type === 'newsLog'){
+      title.textContent = 'Tutte le news di oggi';
+      body.innerHTML = '<div class="feed">' + newsLog.map(n =>
+        `<div class="row"><span class="dot warn"></span><span class="time">${n.t}</span><span class="desc">${n.desc}</span><span class="tagpill">news</span></div>`
+      ).join('') + '</div>';
+    }
+    if(type === 'newsUpcoming'){
+      title.textContent = 'Non-Farm Payrolls (USD)';
+      body.innerHTML = `
+        <div class="section-label">Orario</div><p>14:30 — alert automatico inviato alle 14:00</p>
+        <div class="section-label">Impatto atteso</div><p>Alto — storicamente tra i dati più market-moving su USD e Gold</p>
+        <div class="section-label">Nota</div><p>Consigliato evitare nuove entry nei 15 minuti attorno alla release.</p>`;
+    }
+    if(type === 'recap'){
+      title.textContent = 'Recap pre-sessione — New York';
+      body.innerHTML = recapDetail;
+    }
+    if(type === 'personal'){
+      title.textContent = 'Dettaglio';
+      body.innerHTML = personalDetails[key];
+    }
+    if(type === 'theme'){
+      title.textContent = 'Aspetto';
+      body.innerHTML = `
+        <div class="theme-swatch" onclick="setTheme('gold', this)" data-t="gold">
+          <div class="dots"><span style="background:#0A0C10"></span><span style="background:#C9A24B"></span></div>
+          <div class="name">Oro scuro (attuale)</div>
+        </div>
+        <div class="theme-swatch" onclick="setTheme('blue', this)" data-t="blue">
+          <div class="dots"><span style="background:#070B12"></span><span style="background:#4FA8E0"></span></div>
+          <div class="name">Blu notte</div>
+        </div>
+        <div class="theme-swatch" onclick="setTheme('green', this)" data-t="green">
+          <div class="dots"><span style="background:#070B09"></span><span style="background:#3FBF7A"></span></div>
+          <div class="name">Verde trading</div>
+        </div>
+        <div class="theme-swatch" onclick="setTheme('light', this)" data-t="light">
+          <div class="dots"><span style="background:#F4F1EA"></span><span style="background:#B4862F"></span></div>
+          <div class="name">Chiaro</div>
+        </div>`;
+      setTimeout(()=>{
+        const current = document.body.dataset.theme || 'gold';
+        document.querySelectorAll('.theme-swatch').forEach(s=>{ if(s.dataset.t===current) s.classList.add('active'); });
+      }, 0);
+    }
+
+    document.getElementById('modalOverlay').classList.add('active');
+  }
+  function closeDetail(){
+    document.getElementById('modalOverlay').classList.remove('active');
+  }
+
+  function setTheme(name, el){
+    document.body.dataset.theme = name;
+    document.querySelectorAll('.theme-swatch').forEach(s=>s.classList.remove('active'));
+    if(el) el.classList.add('active');
+    if(document.getElementById('volumi').classList.contains('active')) drawSession(activeSession);
+  }
+
+  function tryLogin(){
+    const u = document.getElementById('userInput').value.trim().toLowerCase();
+    const p = document.getElementById('passInput').value.trim().toLowerCase();
+    const err = document.getElementById('loginErr');
+    if(u === 'rob' && p === 'demo'){
+      err.textContent = '';
+      document.getElementById('gateWrap').style.display = 'none';
+      document.getElementById('privateContent').style.display = 'block';
+    } else {
+      err.textContent = 'Credenziali non valide (mockup — in produzione qui c\'è auth server-side vera).';
+    }
+  }
+  function logout(){
+    document.getElementById('privateContent').style.display = 'none';
+    document.getElementById('gateWrap').style.display = 'block';
+    document.getElementById('userInput').value = '';
+    document.getElementById('passInput').value = '';
+    document.getElementById('loginErr').textContent = '';
+  }
+</script>
+
+</body>
+</html>
